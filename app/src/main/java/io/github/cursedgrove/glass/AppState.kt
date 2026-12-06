@@ -45,7 +45,7 @@ object AppState {
   var volume by mutableStateOf(0.6f)
   var currentUri by mutableStateOf<String?>(null)
 
-  var compact by mutableStateOf(false)
+  var browseOpened = false
   var toast by mutableStateOf<String?>(null)
   var toastId by mutableStateOf(0)
 

@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8" ?>
-<resources>
-  <item type="id" name="panel_now_playing" />
-  <item type="id" name="panel_browse" />
-  <item type="id" name="panel_mini" />
-</resources>

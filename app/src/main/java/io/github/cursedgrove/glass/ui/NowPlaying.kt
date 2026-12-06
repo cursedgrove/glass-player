@@ -57,13 +57,19 @@ fun rememberNow(): Long {
 
 /** The tall card from the reference: big art, device, title, progress, controls, volume. */
 @Composable
-fun NowPlayingPanel(onCompact: () -> Unit) {
+fun NowPlayingPanel(onLibrary: () -> Unit, onMini: () -> Unit) {
   val now = rememberNow()
   var showDevices by remember { mutableStateOf(false) }
   var devices by remember { mutableStateOf<List<Triple<String, String, Boolean>>>(emptyList()) }
   val scope = rememberCoroutineScope()
 
   Box(Modifier.fillMaxSize()) {
+    // Hidden engine that actually plays the audio on the headset.
+    AndroidView(
+        factory = { ctx -> Player.engineView(ctx).also { Player.start() } },
+        modifier = Modifier.size(2.dp).alpha(0.01f),
+    )
+
     GlassSurface(Modifier.fillMaxSize(), corner = 48.dp, tintArt = AppState.art) {
       Column(Modifier.fillMaxSize().padding(22.dp)) {
         // Album art
@@ -113,7 +119,7 @@ fun NowPlayingPanel(onCompact: () -> Unit) {
           }
         }
         Text(
-            if (AppState.title == null) "Choose a song on the left panel" else AppState.artists,
+            if (AppState.title == null) "Open Library to pick a song" else AppState.artists,
             color = TextMuted,
             fontSize = 19.sp,
             maxLines = 1,
@@ -160,8 +166,12 @@ fun NowPlayingPanel(onCompact: () -> Unit) {
           GlassBar(AppState.volume, { Player.setVolume(it) }, Modifier.weight(1f), height = 6.dp)
           Spacer(Modifier.width(10.dp))
           Icon(Ico.VolHigh, 22.dp, TextMuted)
-          Spacer(Modifier.width(6.dp))
-          RoundButton(44.dp, onCompact) { Icon(Ico.Shrink, 20.dp, TextMuted) }
+        }
+
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+          WindowButton("Library", Ico.Library, onLibrary)
+          WindowButton("Mini player", Ico.Shrink, onMini)
         }
       }
 
@@ -237,14 +247,6 @@ fun Toast(modifier: Modifier) {
 fun MiniPanel(onExpand: () -> Unit) {
   val now = rememberNow()
   Box(Modifier.fillMaxSize()) {
-  // Hidden engine that actually plays the audio on the headset. It lives in this panel because
-  // the mini player always stays visible.
-  if (AppState.loggedIn) {
-    AndroidView(
-        factory = { ctx -> Player.engineView(ctx).also { Player.start() } },
-        modifier = Modifier.size(2.dp).alpha(0.01f),
-    )
-  }
   GlassSurface(Modifier.fillMaxSize(), corner = 34.dp, tintArt = AppState.art) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,4 +299,19 @@ fun MiniPanel(onExpand: () -> Unit) {
     }
   }
 }
+}
+
+@Composable
+fun WindowButton(label: String, ico: Ico, onClick: () -> Unit) {
+  Row(
+      Modifier.clip(RoundedCornerShape(50))
+          .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f))
+          .hapticClickable(onClick)
+          .padding(horizontal = 18.dp, vertical = 11.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(ico, 18.dp, TextMuted)
+    Spacer(Modifier.width(8.dp))
+    Text(label, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+  }
 }

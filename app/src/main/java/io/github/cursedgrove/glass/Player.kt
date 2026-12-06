@@ -42,7 +42,8 @@ object Player {
       (existing.parent as? android.view.ViewGroup)?.removeView(existing)
       return existing
     }
-    val wv = WebView(context)
+    // Application context so music keeps playing even if a window is closed and reopened.
+    val wv = WebView(context.applicationContext)
     wv.settings.javaScriptEnabled = true
     wv.settings.domStorageEnabled = true
     wv.settings.mediaPlaybackRequiresUserGesture = false

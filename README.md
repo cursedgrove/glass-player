@@ -1,6 +1,6 @@
 # Glass Player
 
-A native Meta Quest app that plays Spotify on floating, see-through glass panels in your room,
+A Meta Quest app that plays Spotify in floating, see-through glass windows,
 styled after Apple's "liquid glass" look. Spotify Premium is required to play music on the headset.
 
 ## Get it
@@ -14,19 +14,18 @@ GitHub Actions builds it automatically on every push to `main`.
 4. On the Quest, open Library → Unknown Sources → **Glass Player**.
 
 ## Using it
-- Three glass panels appear in front of you over passthrough: **Browse** (left), **Now Playing** (right) and a **mini player** below.
-- Grab a panel's edge with your hand or controller to move it.
-- Select **Connect Spotify** and log in. The headset then shows up as a Spotify Connect speaker named "Glass Player (Quest)".
-- Select the device name above the song title to move playback to another device.
-- ⤡ hides the big panels and leaves only the mini player. ⤢ on the mini player brings them back.
+- Glass Player opens as a normal Quest app window in your home, next to your other apps (it isn't an immersive environment).
+- It has three separate windows that you can grab, move and resize on their own: **Now Playing**, **Library**, and a **Mini player**.
+  Bring a window closer and it shrinks, the same as other Quest windows.
+- The first time, log in on the Now Playing window. You can use **Connect Spotify**, or **Log in with the Quest Browser instead**.
+- The headset shows up as a Spotify Connect speaker named "Glass Player (Quest)". Select the device name above the song title to switch devices.
+- Buttons and sliders give a small vibration when you use them.
 
 ## How it works
-- Kotlin + Jetpack Compose on Meta Spatial SDK 0.15, running immersively with passthrough.
-- Logs in to Spotify with PKCE inside the app (Client ID `3a013746f2944120bd93cec5594a2834`,
-  redirect URI `https://cursedgrove.github.io/glass-player/callback`).
+- A 2D Horizon OS app made of three windows, built with Kotlin and Jetpack Compose. Each window has a see-through background.
+- Logs in to Spotify with PKCE (Client ID `3a013746f2944120bd93cec5594a2834`).
 - Uses the Spotify Web API for search, library and controls.
-- Plays audio through a hidden WebView running Spotify's Web Playback SDK (`web/engine.html`,
-  hosted on GitHub Pages). If that can't start, the app controls Spotify on your other devices instead.
+- Plays audio through a hidden WebView running Spotify's Web Playback SDK (`web/engine.html` on GitHub Pages).
 
 ## Signing
 Add the repo secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` so every build has the same signature
