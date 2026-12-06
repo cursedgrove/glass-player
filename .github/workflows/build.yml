@@ -52,6 +52,12 @@ jobs:
       - name: Configure Bubblewrap (no prompts)
         run: |
           mkdir -p ~/.bubblewrap
+          # Bubblewrap looks for sdkmanager under <sdk>/tools/bin; point it at the runner's cmdline-tools
+          if [ ! -e "$ANDROID_HOME/tools/bin/sdkmanager" ]; then
+            sudo rm -rf "$ANDROID_HOME/tools"
+            sudo ln -sfn "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
+          fi
+          ls "$ANDROID_HOME/tools/bin"
           echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
 
       - name: Wait for the site to be live
@@ -93,7 +99,7 @@ jobs:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temppass123' }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temppass123' }}
         run: |
-          bubblewrap build --skipPwaValidation < /dev/null
+          yes | bubblewrap build --skipPwaValidation
           cp app-release-signed.apk ../GlassPlayer.apk
 
       - uses: actions/upload-artifact@v4
