@@ -1,0 +1,5 @@
+android/*
+!android/twa-manifest.json
+*.keystore
+*.apk
+node_modules/

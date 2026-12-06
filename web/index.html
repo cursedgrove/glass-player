@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0d">
+<title>Glass Player</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --text:#fff; --muted:rgba(255,255,255,.62); --faint:rgba(255,255,255,.38);
+  --glass:rgba(255,255,255,.075); --glass-hi:rgba(255,255,255,.14);
+  --edge:rgba(255,255,255,.28);
+  --font:-apple-system,"SF Pro Display","Inter",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#07070a;color:var(--text);font-family:var(--font)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* ---------- background ---------- */
+#bg{position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:radial-gradient(1200px 700px at 75% 20%,rgba(255,190,90,.22),transparent 60%),
+             radial-gradient(900px 600px at 15% 90%,rgba(90,110,160,.25),transparent 60%),#0b0b10}
+#bgArt,#bgArt2{position:absolute;inset:-12%;background-size:cover;background-position:center;
+  filter:blur(70px) saturate(1.5) brightness(.55);transform:scale(1.15);opacity:0;transition:opacity 1.2s ease}
+#bgArt.on,#bgArt2.on{opacity:1}
+#bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.55))}
+#snow{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.55}
+
+/* ---------- liquid glass ---------- */
+.glass{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 45%,rgba(255,255,255,.07));
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 1.5px 0 0 rgba(255,255,255,.18),
+             inset 0 -1px 0 rgba(255,255,255,.12),inset 0 0 28px rgba(255,255,255,.06),
+             0 30px 60px -10px rgba(0,0,0,.55),0 8px 20px rgba(0,0,0,.25)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(125deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 28%,rgba(255,255,255,0) 72%,rgba(255,255,255,.08) 100%);
+  mix-blend-mode:overlay}
+
+/* ---------- layout ---------- */
+#app{position:relative;z-index:2;height:100%;display:flex;gap:28px;align-items:center;justify-content:center;padding:28px}
+#browse{width:min(460px,44vw);height:min(720px,calc(100vh - 56px));border-radius:34px;display:flex;flex-direction:column;overflow:hidden}
+#nowplaying{width:380px;border-radius:44px;padding:18px 18px 22px}
+
+/* tabs */
+.tabs{display:flex;gap:6px;padding:14px 14px 10px;align-items:center}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:23px;font-weight:600;font-size:15px;color:var(--muted);transition:.2s}
+.tab svg{width:19px;height:19px}
+.tab.active{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.tab:hover{color:#fff}
+.iconbtn{width:46px;height:46px;border-radius:23px;display:grid;place-items:center;color:var(--muted);transition:.2s;flex:none}
+.iconbtn:hover{background:rgba(255,255,255,.12);color:#fff}
+.iconbtn svg{width:21px;height:21px}
+#view{flex:1;overflow-y:auto;padding:4px 14px 18px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+#view::-webkit-scrollbar{width:8px}#view::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:4px}
+h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:14px 6px 10px}
+h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin:18px 8px 8px}
+.searchbox{display:flex;align-items:center;gap:10px;margin:6px 4px 6px;padding:0 16px;height:50px;border-radius:25px;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.searchbox svg{width:18px;height:18px;color:var(--muted);flex:none}
+.searchbox input{flex:1;background:none;border:0;outline:0;font-size:16px}
+.searchbox input::placeholder{color:var(--faint)}
+
+.row{display:flex;align-items:center;gap:13px;padding:8px;border-radius:16px;cursor:pointer;transition:background .15s}
+.row:hover{background:rgba(255,255,255,.1)}
+.row.playing .rname{color:#ffd27a}
+.row img,.row .ph{width:50px;height:50px;border-radius:10px;object-fit:cover;flex:none;background:rgba(255,255,255,.1)}
+.row .meta{flex:1;min-width:0}
+.rname{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.rdur{font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:12px;padding:0 4px}
+.tile{cursor:pointer;padding:8px;border-radius:18px;transition:background .15s}
+.tile:hover{background:rgba(255,255,255,.1)}
+.tile img,.tile .ph{width:100%;aspect-ratio:1;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.1);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.tile .rname{font-size:14px;margin-top:8px}
+.tile .rsub{font-size:12px}
+.hero{display:flex;gap:16px;align-items:flex-end;padding:8px 6px 14px}
+.hero img{width:120px;height:120px;border-radius:16px;object-fit:cover;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.hero .meta{min-width:0}
+.hero .rname{font-size:22px;font-weight:800;white-space:normal}
+.pillbtn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 20px;border-radius:21px;background:rgba(255,255,255,.92);color:#111;font-weight:700;font-size:15px;margin-top:10px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.pillbtn svg{width:16px;height:16px}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;font-size:14px;padding:8px 10px;border-radius:14px}
+.back:hover{color:#fff;background:rgba(255,255,255,.08)}
+.empty{color:var(--faint);text-align:center;padding:40px 20px;font-size:14px;line-height:1.5}
+
+/* ---------- now playing card ---------- */
+.art{width:100%;aspect-ratio:1;border-radius:26px;overflow:hidden;background:rgba(255,255,255,.08);box-shadow:0 18px 40px rgba(0,0,0,.5);position:relative}
+.art img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .5s}
+.art .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint)}
+.art .ph svg{width:70px;height:70px}
+.np-device{margin:16px 4px 2px;font-size:13px;color:var(--muted);font-weight:500;display:flex;align-items:center;gap:6px;cursor:pointer;width:max-content}
+.np-device svg{width:14px;height:14px}
+.np-title{margin:0 4px;font-size:21px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:7px;min-width:0}
+.np-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e{flex:none;font-size:10px;font-weight:800;background:rgba(255,255,255,.85);color:#111;border-radius:3px;padding:1px 4px;line-height:1.3}
+.np-artist{margin:2px 4px 0;font-size:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* sliders */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:26px;background:transparent;cursor:pointer;--p:0%}
+input[type=range]:focus{outline:none}
+input[type=range]::-webkit-slider-runnable-track{height:7px;border-radius:4px;background:linear-gradient(90deg,rgba(255,255,255,.95) var(--p),rgba(255,255,255,.22) var(--p));transition:height .15s}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;margin-top:-4px;opacity:0;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{opacity:1}
+input[type=range]::-moz-range-track{height:7px;border-radius:4px;background:rgba(255,255,255,.22)}
+input[type=range]::-moz-range-progress{height:7px;border-radius:4px;background:rgba(255,255,255,.95)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff}
+.seek{margin:14px 2px 0}
+.times{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:-2px 4px 0;font-variant-numeric:tabular-nums}
+.controls{display:flex;align-items:center;justify-content:center;gap:26px;margin:12px 0 6px}
+.ctl{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;transition:transform .12s,background .2s}
+.ctl:hover{background:rgba(255,255,255,.1)}
+.ctl:active{transform:scale(.9)}
+.ctl svg{width:34px;height:34px}
+.ctl.big svg{width:42px;height:42px}
+.ctl.small{width:44px;height:44px;color:var(--faint)}
+.ctl.small svg{width:20px;height:20px}
+.ctl.small.on{color:#ffd27a}
+.vol{display:flex;align-items:center;gap:12px;margin:6px 6px 0;color:var(--muted)}
+.vol svg{width:18px;height:18px;flex:none}
+
+/* ---------- mini player (widget) ---------- */
+#mini{position:fixed;z-index:3;left:50%;bottom:28px;transform:translateX(-50%);width:min(440px,calc(100vw - 32px));border-radius:30px;padding:14px 18px 10px}
+body.compact #mini{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+.mini-top{display:flex;align-items:center;gap:12px}
+.mini-top img,.mini-top .ph{width:54px;height:54px;border-radius:11px;object-fit:cover;background:rgba(255,255,255,.1);flex:none}
+.mini-top .meta{flex:1;min-width:0}
+.mini-top .np-title{font-size:16px;margin:0}
+.mini-top .np-artist{font-size:14px;margin:1px 0 0}
+.mini-mid{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:6px}
+.mini-mid input{flex:1}
+.mini-bot{display:flex;align-items:center;justify-content:center;gap:14px;position:relative}
+.mini-bot .ctl{width:48px;height:48px}.mini-bot .ctl svg{width:24px;height:24px}
+.mini-bot .ctl.big svg{width:28px;height:28px}
+.mini-bot .expand{position:absolute;right:-4px}
+.mini-bot .expand svg{width:18px;height:18px}
+
+/* ---------- overlays ---------- */
+.center{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px}
+.dialog{width:min(470px,100%);border-radius:36px;padding:30px}
+.dialog h1{font-size:30px;font-weight:800;letter-spacing:-.03em}
+.dialog p{color:var(--muted);font-size:15px;line-height:1.5;margin-top:8px}
+.dialog .field{margin-top:18px;width:100%;height:52px;border-radius:26px;padding:0 20px;border:0;outline:0;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);font-size:16px}
+.dialog code{display:block;margin-top:6px;padding:10px 14px;border-radius:14px;background:rgba(0,0,0,.3);font-size:13px;word-break:break-all;color:#ffd27a;user-select:all}
+.dialog .pillbtn{width:100%;justify-content:center;height:52px;border-radius:26px;margin-top:20px;font-size:16px}
+.err{color:#ff8a80!important}
+.logo{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(145deg,rgba(255,255,255,.35),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 10px 24px rgba(0,0,0,.3)}
+.logo svg{width:28px;height:28px}
+#start .dialog{text-align:center}
+#start .logo{margin:0 auto 16px}
+
+#devices{position:fixed;z-index:6;width:300px;border-radius:24px;padding:10px}
+#devices .row{padding:12px}
+#devices .row svg{width:22px;height:22px;flex:none;color:var(--muted)}
+
+#toast{position:fixed;z-index:9;left:50%;top:24px;transform:translate(-50%,-30px);opacity:0;pointer-events:none;transition:.35s;border-radius:22px;padding:12px 20px;font-size:14px;font-weight:600;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+body.compact #browse,body.compact #nowplaying{display:none}
+body:not(.compact) #mini{display:none}
+@media (max-width:860px){
+  #app{flex-direction:column;justify-content:flex-start;overflow-y:auto;padding:16px}
+  #browse{width:100%;height:70vh;flex:none}
+  #nowplaying{width:100%;max-width:400px;flex:none}
+}
+</style>
+</head>
+<body>
+<div id="bg"><div id="bgArt"></div><div id="bgArt2"></div></div>
+<canvas id="snow"></canvas>
+
+<!-- Setup -->
+<section id="setup" class="center hidden">
+  <div class="glass dialog">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 18V6l11-2v12" stroke="#fff" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8"/><circle cx="17.5" cy="16" r="2.8"/></svg></div>
+    <h1>Glass Player</h1>
+    <p>Paste the Client ID from your Spotify Developer app. You need Spotify Premium for music to play here.</p>
+    <input id="clientId" class="field" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false">
+    <p style="margin-top:16px">Add this exact Redirect URI in your Spotify app settings:</p>
+    <code id="redirectShow"></code>
+    <button id="loginBtn" class="pillbtn">Connect Spotify</button>
+    <p id="setupErr" class="err"></p>
+  </div>
+</section>
+
+<!-- Tap to start (needed so the headset allows audio) -->
+<section id="start" class="center hidden">
+  <div class="glass dialog">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg></div>
+    <h1>Ready</h1>
+    <p id="startMsg">Tap to turn on the player on this headset.</p>
+    <button id="startBtn" class="pillbtn">Start listening</button>
+  </div>
+</section>
+
+<main id="app" class="hidden">
+  <aside id="browse" class="glass">
+    <div class="tabs">
+      <button class="tab active" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+      <button class="tab" data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</button>
+      <button class="tab" data-tab="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 4l6 16"/></svg>Library</button>
+      <button class="iconbtn" id="compactBtn" title="Widget mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+      <button class="iconbtn" id="logoutBtn" title="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg></button>
+    </div>
+    <div id="view"></div>
+  </aside>
+
+  <section id="nowplaying" class="glass">
+    <div class="art"><div class="ph"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></div><img id="npArt" alt="" style="opacity:0"></div>
+    <div class="np-device" id="npDevice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span>Not playing</span></div>
+    <div class="np-title"><span id="npTitle">Pick something to play</span><b class="e hidden" id="npE">E</b></div>
+    <div class="np-artist" id="npArtist">Choose a song from Home, Search, or Library</div>
+    <input type="range" class="seek" id="seek" min="0" max="1000" value="0">
+    <div class="times"><span id="tCur">0:00</span><span id="tRem">-0:00</span></div>
+    <div class="controls">
+      <button class="ctl small" id="shuffleBtn" title="Shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+      <button class="ctl" data-act="prev"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6v12l-9-6zM12 6v12l-9-6z"/></svg></button>
+      <button class="ctl big" data-act="toggle"><svg viewBox="0 0 24 24" fill="currentColor" class="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+      <button class="ctl" data-act="next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6v12l9-6zM12 6v12l9-6z"/></svg></button>
+      <button class="ctl small" id="repeatBtn" title="Repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
+    </div>
+    <div class="vol">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+      <input type="range" id="vol" min="0" max="100" value="60">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    </div>
+  </section>
+</main>
+
+<!-- Mini player -->
+<div id="mini" class="glass hidden">
+  <div class="mini-top">
+    <img id="miniArt" alt="" style="visibility:hidden">
+    <div class="meta">
+      <div class="np-title"><span id="miniTitle">Nothing playing</span><b class="e hidden" id="miniE">E</b></div>
+      <div class="np-artist" id="miniArtist"></div>
+    </div>
+  </div>
+  <div class="mini-mid"><span id="mCur">0:00</span><input type="range" id="mseek" min="0" max="1000" value="0"><span id="mRem">-0:00</span></div>
+  <div class="mini-bot">
+    <button class="ctl" data-act="prev"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6v12l-9-6zM12 6v12l-9-6z"/></svg></button>
+    <button class="ctl big" data-act="toggle"><svg viewBox="0 0 24 24" fill="currentColor" class="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+    <button class="ctl" data-act="next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6v12l9-6zM12 6v12l9-6z"/></svg></button>
+    <button class="ctl small expand" id="expandBtn" title="Full player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+  </div>
+</div>
+
+<div id="devices" class="glass hidden"></div>
+<div id="toast" class="glass"></div>
+
+<script>
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LS = {
+  get(k){ try{ return localStorage.getItem('glass_'+k) }catch{ return null } },
+  set(k,v){ try{ localStorage.setItem('glass_'+k, v) }catch{} },
+  del(k){ try{ localStorage.removeItem('glass_'+k) }catch{} }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = ms => { ms = Math.max(0, ms|0); const s = Math.floor(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const bigImg = imgs => (imgs && imgs.length) ? [...imgs].sort((a,b)=>(b.width||0)-(a.width||0))[0].url : '';
+const smallImg = imgs => (imgs && imgs.length) ? [...imgs].sort((a,b)=>(a.width||0)-(b.width||0)).find(i=>(i.width||300)>=60)?.url || imgs[0].url : '';
+const artists = a => (a||[]).map(x=>x.name).join(', ');
+let toastT;
+function toast(msg, isErr){
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!isErr); t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('show'), isErr ? 5000 : 2600);
+}
+
+/* ================= auth (PKCE) ================= */
+const REDIRECT = location.origin + location.pathname;
+const SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read playlist-read-private playlist-read-collaborative user-read-recently-played';
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+
+async function login(){
+  const id = $('#clientId').value.trim();
+  if(!id){ $('#setupErr').textContent = 'Enter your Client ID first.'; return; }
+  LS.set('cid', id);
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(64)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  LS.set('verifier', verifier); LS.set('state', state);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const p = new URLSearchParams({client_id:id, response_type:'code', redirect_uri:REDIRECT,
+    code_challenge_method:'S256', code_challenge:challenge, scope:SCOPES, state});
+  location.href = 'https://accounts.spotify.com/authorize?' + p;
+}
+async function tokenReq(params){
+  const r = await fetch('https://accounts.spotify.com/api/token', {method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(params)});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error_description || j.error || 'Login failed');
+  LS.set('access', j.access_token);
+  if(j.refresh_token) LS.set('refresh', j.refresh_token);
+  LS.set('expires', String(Date.now() + (j.expires_in - 60) * 1000));
+  return j.access_token;
+}
+async function handleRedirect(){
+  const q = new URLSearchParams(location.search);
+  if(!q.has('code') && !q.has('error')) return;
+  history.replaceState(null, '', REDIRECT);
+  if(q.get('error')) throw new Error('Spotify said: ' + q.get('error'));
+  if(q.get('state') !== LS.get('state')) throw new Error('Login state mismatch, try again.');
+  await tokenReq({grant_type:'authorization_code', code:q.get('code'), redirect_uri:REDIRECT,
+    client_id:LS.get('cid'), code_verifier:LS.get('verifier')});
+}
+let refreshing = null;
+async function getToken(){
+  if(LS.get('access') && Date.now() < +LS.get('expires')) return LS.get('access');
+  if(!LS.get('refresh')) throw new Error('Not logged in');
+  refreshing = refreshing || tokenReq({grant_type:'refresh_token', refresh_token:LS.get('refresh'), client_id:LS.get('cid')})
+    .finally(()=>{ refreshing = null; });
+  return refreshing;
+}
+function logout(){
+  ['access','refresh','expires','verifier','state'].forEach(LS.del);
+  try{ player && player.disconnect(); }catch{}
+  location.reload();
+}
+
+/* ================= Web API ================= */
+async function api(path, opts={}, tries=0){
+  const t = await getToken();
+  const r = await fetch('https://api.spotify.com/v1' + path, {...opts,
+    headers:{Authorization:'Bearer '+t, 'Content-Type':'application/json', ...(opts.headers||{})}});
+  if(r.status === 429 && tries < 3){ await sleep((+(r.headers.get('Retry-After'))||2) * 1000); return api(path, opts, tries+1); }
+  if(r.status === 401 && tries < 1){ LS.set('expires','0'); return api(path, opts, tries+1); }
+  if(r.status === 204 || r.status === 202) return null;
+  const txt = await r.text(); let j = null; try{ j = txt ? JSON.parse(txt) : null }catch{}
+  if(!r.ok){ const e = new Error(j?.error?.message || ('Spotify error '+r.status)); e.status = r.status; throw e; }
+  return j;
+}
+
+/* ================= player state ================= */
+let player = null, deviceId = null, sdkState = null, remote = null, sdkFailed = false;
+let np = null;            // normalized now-playing
+let stamp = 0, seeking = false;
+
+function fromSdk(s){
+  const t = s?.track_window?.current_track; if(!t) return null;
+  return { uri:t.uri, title:t.name, artists:artists(t.artists), art:bigImg(t.album?.images), small:smallImg(t.album?.images),
+    explicit:false, duration:s.duration, position:s.position, paused:s.paused, device:'Glass Player · Quest',
+    local:true, shuffle:s.shuffle, repeat:['off','context','track'][s.repeat_mode]||'off' };
+}
+function fromRemote(p){
+  const t = p?.item; if(!t) return null;
+  return { uri:t.uri, title:t.name, artists:artists(t.artists || t.show && [t.show]), art:bigImg(t.album?.images || t.images),
+    small:smallImg(t.album?.images || t.images), explicit:!!t.explicit, duration:t.duration_ms, position:p.progress_ms||0,
+    paused:!p.is_playing, device:p.device?.name || 'Another device', local:false, shuffle:p.shuffle_state, repeat:p.repeat_state||'off' };
+}
+function setNp(n){
+  const prevUri = np?.uri;
+  if(n && np && n.uri === np.uri && !n.explicit && np.explicit) n.explicit = true;
+  np = n; stamp = performance.now();
+  renderNp(prevUri !== np?.uri);
+}
+const curPos = () => !np ? 0 : np.paused ? np.position : Math.min(np.duration, np.position + (performance.now() - stamp));
+
+let bgFlip = false, lastBg = '';
+function setBackground(url){
+  if(!url || url === lastBg) return; lastBg = url;
+  const a = $('#bgArt'), b = $('#bgArt2'), [on, off] = bgFlip ? [a, b] : [b, a];
+  const img = new Image(); img.onload = () => { on.style.backgroundImage = `url("${url}")`; on.classList.add('on'); off.classList.remove('on'); };
+  img.src = url; bgFlip = !bgFlip;
+}
+const PLAY = '<path d="M7 4.5v15l13-7.5z"/>', PAUSE = '<rect x="5.5" y="4" width="4.6" height="16" rx="1.3"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.3"/>';
+function renderNp(trackChanged){
+  $$('.playIco').forEach(s => s.innerHTML = (np && !np.paused) ? PAUSE : PLAY);
+  if(!np){
+    $('#npDevice span').textContent = deviceId ? 'Glass Player · ready' : 'Not playing';
+    return;
+  }
+  if(trackChanged){
+    $('#npTitle').textContent = np.title; $('#miniTitle').textContent = np.title;
+    $('#npArtist').textContent = np.artists; $('#miniArtist').textContent = np.artists;
+    const img = $('#npArt');
+    if(np.art){ img.style.opacity = 0; img.onload = () => img.style.opacity = 1; img.src = np.art; }
+    const m = $('#miniArt'); if(np.small || np.art){ m.src = np.small || np.art; m.style.visibility = 'visible'; }
+    setBackground(np.art);
+    $$('.row[data-uri]').forEach(r => r.classList.toggle('playing', r.dataset.uri === np.uri));
+    document.title = np.title + ' · ' + np.artists;
+  }
+  $('#npE').classList.toggle('hidden', !np.explicit); $('#miniE').classList.toggle('hidden', !np.explicit);
+  $('#npDevice span').textContent = np.device;
+  $('#shuffleBtn').classList.toggle('on', !!np.shuffle);
+  $('#repeatBtn').classList.toggle('on', np.repeat !== 'off');
+  $('#repeatBtn').title = 'Repeat: ' + np.repeat;
+}
+function setRange(el, frac){ el.value = Math.round(frac * +el.max); el.style.setProperty('--p', (frac*100).toFixed(2)+'%'); }
+function tick(){
+  if(np && !seeking){
+    const p = curPos(), d = np.duration || 1;
+    setRange($('#seek'), p/d); setRange($('#mseek'), p/d);
+    $('#tCur').textContent = $('#mCur').textContent = fmt(p);
+    $('#tRem').textContent = $('#mRem').textContent = '-' + fmt(d - p);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ================= SDK ================= */
+let sdkReady = false, wantInit = false;
+window.onSpotifyWebPlaybackSDKReady = () => { sdkReady = true; if(wantInit) initPlayer(); };
+function loadSdk(){ const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; document.head.appendChild(s); }
+function initPlayer(){
+  if(player) return;
+  if(!sdkReady){ wantInit = true; return; }
+  player = new Spotify.Player({ name:'Glass Player (Quest)', volume:(+(LS.get('vol')||60))/100,
+    getOAuthToken: cb => getToken().then(cb).catch(()=>toast('Login expired — please reconnect', true)) });
+  player.addListener('ready', async ({device_id}) => {
+    deviceId = device_id; toast('Connected — this headset is now a Spotify speaker');
+    try{
+      const cur = await api('/me/player');
+      if(!cur || !cur.is_playing) await api('/me/player', {method:'PUT', body:JSON.stringify({device_ids:[device_id], play:false})});
+      else toast('Playing on ' + (cur.device?.name||'another device') + ' — tap the device name to move it here');
+    }catch{}
+    renderNp(false);
+  });
+  player.addListener('not_ready', () => { deviceId = null; toast('Player went offline', true); });
+  player.addListener('player_state_changed', s => {
+    sdkState = s; const n = fromSdk(s);
+    if(n) setNp(n); else pollRemote();
+  });
+  player.addListener('initialization_error', ({message}) => { sdkFailed = true; toast('This browser can\'t play audio here, so I\'ll control your other devices instead. (' + message + ')', true); });
+  player.addListener('authentication_error', ({message}) => toast('Auth error: ' + message, true));
+  player.addListener('account_error', () => toast('Spotify Premium is required to play here', true));
+  player.addListener('playback_error', ({message}) => toast('Playback error: ' + message, true));
+  player.connect();
+}
+const localActive = () => !!(sdkState && sdkState.track_window?.current_track);
+
+async function pollRemote(){
+  if(localActive()) return;
+  try{ const p = await api('/me/player'); const n = fromRemote(p); if(n) setNp(n); else if(!np) renderNp(false); }catch{}
+}
+
+/* ================= controls ================= */
+async function control(act){
+  try{
+    if(localActive() && player){
+      if(act === 'toggle') await player.togglePlay();
+      if(act === 'next') await player.nextTrack();
+      if(act === 'prev') await (curPos() > 3000 ? player.seek(0) : player.previousTrack());
+      return;
+    }
+    if(!np){ toast('Pick a song first'); return; }
+    if(act === 'toggle'){ await api('/me/player/' + (np.paused ? 'play' : 'pause'), {method:'PUT'}); np.position = curPos(); np.paused = !np.paused; stamp = performance.now(); renderNp(false); }
+    if(act === 'next') await api('/me/player/next', {method:'POST'});
+    if(act === 'prev') await api('/me/player/previous', {method:'POST'});
+    setTimeout(pollRemote, 500);
+  }catch(e){ toast(e.message, true); }
+}
+async function seekTo(frac){
+  if(!np) return;
+  const ms = Math.round(frac * np.duration);
+  try{
+    if(localActive()) await player.seek(ms);
+    else await api('/me/player/seek?position_ms=' + ms, {method:'PUT'});
+    np.position = ms; stamp = performance.now();
+  }catch(e){ toast(e.message, true); }
+}
+let volT;
+function setVolume(v){
+  LS.set('vol', v); setRange($('#vol'), v/100);
+  clearTimeout(volT);
+  volT = setTimeout(async () => {
+    try{
+      if(localActive() && player) await player.setVolume(v/100);
+      else await api('/me/player/volume?volume_percent=' + v, {method:'PUT'});
+    }catch(e){ toast(e.message, true); }
+  }, 120);
+}
+async function toggleShuffle(){
+  if(!np) return; try{ await api('/me/player/shuffle?state=' + !np.shuffle, {method:'PUT'}); np.shuffle = !np.shuffle; renderNp(false); }catch(e){ toast(e.message, true); }
+}
+async function cycleRepeat(){
+  if(!np) return; const next = {off:'context', context:'track', track:'off'}[np.repeat] || 'off';
+  try{ await api('/me/player/repeat?state=' + next, {method:'PUT'}); np.repeat = next; renderNp(false); toast('Repeat: ' + next); }catch(e){ toast(e.message, true); }
+}
+async function playBody(body){
+  const dev = (deviceId && !sdkFailed) ? '?device_id=' + deviceId : '';
+  try{ await api('/me/player/play' + dev, {method:'PUT', body:JSON.stringify(body)}); setTimeout(pollRemote, 700); }
+  catch(e){
+    if(e.status === 404) toast('No active device. Open Spotify somewhere or let this page finish connecting.', true);
+    else if(e.status === 403) toast('Spotify Premium is required for playback control', true);
+    else toast(e.message, true);
+  }
+}
+
+/* devices */
+async function showDevices(anchor){
+  const box = $('#devices');
+  if(!box.classList.contains('hidden')){ box.classList.add('hidden'); return; }
+  try{
+    const {devices=[]} = await api('/me/player/devices') || {};
+    box.innerHTML = '<h3 style="margin:6px 10px 6px">Play on</h3>' + (devices.length ? devices.map(d => `
+      <div class="row" data-dev="${esc(d.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>
+      <div class="meta"><div class="rname" style="${d.is_active?'color:#ffd27a':''}">${esc(d.name)}</div><div class="rsub">${esc(d.type)}${d.is_active?' · playing':''}</div></div></div>`).join('')
+      : '<div class="empty">No devices found</div>');
+    const r = anchor.getBoundingClientRect();
+    box.style.left = Math.min(r.left, innerWidth - 316) + 'px';
+    box.style.top = Math.min(r.bottom + 8, innerHeight - 320) + 'px';
+    box.classList.remove('hidden');
+  }catch(e){ toast(e.message, true); }
+}
+$('#devices').addEventListener('click', async e => {
+  const row = e.target.closest('[data-dev]'); if(!row) return;
+  $('#devices').classList.add('hidden');
+  try{ await api('/me/player', {method:'PUT', body:JSON.stringify({device_ids:[row.dataset.dev], play:true})}); toast('Switched device'); setTimeout(pollRemote, 900); }
+  catch(e){ toast(e.message, true); }
+});
+document.addEventListener('click', e => { if(!e.target.closest('#devices,#npDevice')) $('#devices').classList.add('hidden'); });
+
+/* ================= browsing ================= */
+const view = $('#view');
+let lists = {};          // id -> {uris, context}
+let viewStack = [];
+const PH = '<div class="ph"></div>';
+const img = (src, cls='') => src ? `<img src="${esc(src)}" alt="" loading="lazy" class="${cls}">` : PH;
+const PLAYICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+
+function trackRows(tracks, listId, fallbackArt){
+  lists[listId] = lists[listId] || {};
+  lists[listId].uris = tracks.map(t => t.uri);
+  return tracks.map((t, i) => `
+    <div class="row${np && np.uri === t.uri ? ' playing':''}" data-uri="${esc(t.uri)}" data-list="${listId}" data-i="${i}">
+      ${img(smallImg(t.album?.images) || fallbackArt)}
+      <div class="meta"><div class="rname">${esc(t.name)}${t.explicit?' <b class="e">E</b>':''}</div><div class="rsub">${esc(artists(t.artists))}</div></div>
+      <div class="rdur">${fmt(t.duration_ms)}</div>
+    </div>`).join('');
+}
+function tiles(items, kind){
+  return '<div class="grid">' + items.filter(Boolean).map(p => `
+    <div class="tile" data-open="${kind}" data-id="${esc(p.id)}">
+      ${img(smallImg(p.images) || bigImg(p.images))}
+      <div class="rname">${esc(p.name)}</div>
+      <div class="rsub">${esc(kind === 'album' ? artists(p.artists) : (p.owner?.display_name || ''))}</div>
+    </div>`).join('') + '</div>';
+}
+function loading(){ view.innerHTML = '<div class="empty">Loading…</div>'; }
+function showErr(e){ view.innerHTML = `<div class="empty">Couldn't load this.<br>${esc(e.message)}</div>`; }
+
+async function showHome(){
+  viewStack = []; loading();
+  try{
+    const [recent, pls, me] = await Promise.all([
+      api('/me/player/recently-played?limit=20').catch(()=>null),
+      api('/me/playlists?limit=24').catch(()=>null),
+      api('/me').catch(()=>null)]);
+    const hour = new Date().getHours();
+    const greet = hour < 5 ? 'Late night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const seen = new Set(), tracks = (recent?.items||[]).map(i => i.track).filter(t => t && !seen.has(t.uri) && seen.add(t.uri)).slice(0, 12);
+    view.innerHTML = `<h2>${greet}${me?.display_name ? ', ' + esc(me.display_name.split(' ')[0]) : ''}</h2>` +
+      (tracks.length ? '<h3>Recently played</h3>' + trackRows(tracks, 'recent') : '') +
+      (pls?.items?.length ? '<h3>Your playlists</h3>' + tiles(pls.items, 'playlist') : '') +
+      (!tracks.length && !pls?.items?.length ? '<div class="empty">Nothing here yet. Try Search.</div>' : '');
+  }catch(e){ showErr(e); }
+}
+
+let searchT, lastQ = '';
+function showSearch(){
+  viewStack = [];
+  view.innerHTML = `<div class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" placeholder="Songs, artists, albums" value="${esc(lastQ)}" autocomplete="off"></div><div id="results"></div>`;
+  const q = $('#q'); q.focus();
+  q.addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(() => runSearch(q.value.trim()), 350); });
+  if(lastQ) runSearch(lastQ);
+}
+async function runSearch(q){
+  lastQ = q; const out = $('#results'); if(!out) return;
+  if(!q){ out.innerHTML = ''; return; }
+  out.innerHTML = '<div class="empty">Searching…</div>';
+  try{
+    const r = await api('/search?' + new URLSearchParams({q, type:'track,album,playlist', limit:'10'}));
+    if(q !== lastQ) return;
+    const tr = (r.tracks?.items||[]).filter(Boolean), al = (r.albums?.items||[]).filter(Boolean), pl = (r.playlists?.items||[]).filter(Boolean);
+    out.innerHTML = (tr.length ? '<h3>Songs</h3>' + trackRows(tr, 'search') : '') +
+      (al.length ? '<h3>Albums</h3>' + tiles(al, 'album') : '') +
+      (pl.length ? '<h3>Playlists</h3>' + tiles(pl, 'playlist') : '') ||
+      '<div class="empty">No results</div>';
+  }catch(e){ out.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+async function showLibrary(){
+  viewStack = []; loading();
+  try{
+    const pls = await api('/me/playlists?limit=50');
+    view.innerHTML = '<h2>Library</h2>' +
+      `<div class="row" data-open="liked"><div class="ph" style="display:grid;place-items:center;background:linear-gradient(135deg,#6a5cff,#b7f0ff)"><svg viewBox="0 0 24 24" width="22" fill="#fff"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.2 3.4 4.5 7 4.5c2 0 3.6 1 5 3 1.4-2 3-3 5-3 3.6 0 6 3.7 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg></div>
+        <div class="meta"><div class="rname">Liked Songs</div><div class="rsub">Your saved tracks</div></div></div>` +
+      '<h3>Playlists</h3>' + tiles(pls?.items||[], 'playlist');
+  }catch(e){ showErr(e); }
+}
+
+async function openPlaylist(id){
+  viewStack.push(currentTab); loading();
+  try{
+    const p = await api('/playlists/' + id);
+    lists['pl'] = {context:p.uri};
+    let tracks = [];
+    try{
+      const it = await api(`/playlists/${id}/items?limit=100`);
+      tracks = (it?.items||[]).map(x => x.item || x.track).filter(t => t && t.type === 'track' && t.uri);
+    }catch{
+      const embedded = p.items?.items || p.tracks?.items || [];
+      tracks = embedded.map(x => x.item || x.track).filter(t => t && t.uri);
+    }
+    view.innerHTML = backBtn() + `<div class="hero">${img(bigImg(p.images))}<div class="meta">
+      <div class="rsub">Playlist</div><div class="rname">${esc(p.name)}</div><div class="rsub">${esc(p.owner?.display_name||'')}</div>
+      <button class="pillbtn" data-playctx="${esc(p.uri)}">${PLAYICON} Play</button></div></div>` +
+      (tracks.length ? trackRows(tracks, 'pl') : '<div class="empty">Spotify only shows the song list for playlists you own or collaborate on. Press Play to listen anyway.</div>');
+  }catch(e){ showErr(e); }
+}
+async function openAlbum(id){
+  viewStack.push(currentTab); loading();
+  try{
+    const a = await api('/albums/' + id);
+    lists['al'] = {context:a.uri};
+    const tracks = (a.tracks?.items||[]).map(t => ({...t, album:{images:a.images}}));
+    view.innerHTML = backBtn() + `<div class="hero">${img(bigImg(a.images))}<div class="meta">
+      <div class="rsub">Album · ${esc((a.release_date||'').slice(0,4))}</div><div class="rname">${esc(a.name)}</div><div class="rsub">${esc(artists(a.artists))}</div>
+      <button class="pillbtn" data-playctx="${esc(a.uri)}">${PLAYICON} Play</button></div></div>` + trackRows(tracks, 'al');
+  }catch(e){ showErr(e); }
+}
+async function openLiked(){
+  viewStack.push(currentTab); loading();
+  try{
+    const r = await api('/me/tracks?limit=50');
+    const tracks = (r?.items||[]).map(x => x.track).filter(Boolean);
+    view.innerHTML = backBtn() + `<h2>Liked Songs</h2>` +
+      (tracks.length ? `<button class="pillbtn" style="margin:0 6px 10px" data-playlist="liked">${PLAYICON} Play</button>` + trackRows(tracks, 'liked') : '<div class="empty">No liked songs</div>');
+  }catch(e){ showErr(e); }
+}
+const backBtn = () => `<button class="back" data-back><svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Back</button>`;
+
+view.addEventListener('click', e => {
+  const t = e.target;
+  if(t.closest('[data-back]')) return showTab(viewStack.pop() || 'home', true);
+  const pc = t.closest('[data-playctx]'); if(pc) return playBody({context_uri:pc.dataset.playctx});
+  const pl = t.closest('[data-playlist]'); if(pl){ const L = lists[pl.dataset.playlist]; return playBody({uris:L.uris}); }
+  const o = t.closest('[data-open]');
+  if(o){ const k = o.dataset.open; if(k === 'playlist') return openPlaylist(o.dataset.id); if(k === 'album') return openAlbum(o.dataset.id); if(k === 'liked') return openLiked(); }
+  const row = t.closest('.row[data-uri]');
+  if(row){
+    const L = lists[row.dataset.list] || {}, i = +row.dataset.i;
+    if(L.context) playBody({context_uri:L.context, offset:{uri:row.dataset.uri}});
+    else playBody({uris:L.uris, offset:{position:i}});
+  }
+});
+
+let currentTab = 'home';
+function showTab(tab){
+  currentTab = tab;
+  $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ({home:showHome, search:showSearch, library:showLibrary})[tab]();
+}
+$$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+/* ================= wiring ================= */
+$$('[data-act]').forEach(b => b.addEventListener('click', () => control(b.dataset.act)));
+for(const id of ['#seek', '#mseek']){
+  const el = $(id);
+  el.addEventListener('input', () => { seeking = true; const f = el.value / el.max; el.style.setProperty('--p', f*100+'%');
+    if(np){ $('#tCur').textContent = $('#mCur').textContent = fmt(f*np.duration); } });
+  el.addEventListener('change', async () => { await seekTo(el.value / el.max); seeking = false; });
+}
+$('#vol').addEventListener('input', e => setVolume(+e.target.value));
+$('#shuffleBtn').addEventListener('click', toggleShuffle);
+$('#repeatBtn').addEventListener('click', cycleRepeat);
+$('#npDevice').addEventListener('click', e => showDevices(e.currentTarget));
+$('#compactBtn').addEventListener('click', () => { document.body.classList.add('compact'); LS.set('compact','1'); });
+$('#expandBtn').addEventListener('click', () => { document.body.classList.remove('compact'); LS.set('compact','0'); });
+$('#logoutBtn').addEventListener('click', logout);
+$('#loginBtn').addEventListener('click', login);
+$('#clientId').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input:not([type=range])')) return;
+  if(e.code === 'Space'){ e.preventDefault(); control('toggle'); }
+  if(e.code === 'ArrowRight' && e.shiftKey) control('next');
+  if(e.code === 'ArrowLeft' && e.shiftKey) control('prev');
+});
+
+/* ================= gentle snow ================= */
+(function snow(){
+  const c = $('#snow'), ctx = c.getContext('2d'); let W, H, flakes = [];
+  const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; flakes = Array.from({length: Math.min(90, (W*H)/16000|0)}, () => ({x:Math.random()*W, y:Math.random()*H, r:Math.random()*1.8+.4, s:Math.random()*.6+.25, d:Math.random()*.6-.3})); };
+  size(); addEventListener('resize', size);
+  (function f(){ ctx.clearRect(0,0,W,H); ctx.fillStyle = 'rgba(255,225,170,.8)';
+    for(const p of flakes){ p.y += p.s; p.x += p.d + Math.sin(p.y/40)*.2; if(p.y > H){ p.y = -4; p.x = Math.random()*W; }
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
+    requestAnimationFrame(f); })();
+})();
+
+/* ================= boot ================= */
+(async function boot(){
+  $('#redirectShow').textContent = REDIRECT;
+  $('#clientId').value = LS.get('cid') || '';
+  const v = +(LS.get('vol') || 60); setRange($('#vol'), v/100);
+  try{ await handleRedirect(); }catch(e){ $('#setupErr').textContent = e.message; }
+  if(!LS.get('refresh')){ $('#setup').classList.remove('hidden'); return; }
+  try{ await getToken(); }catch(e){ $('#setupErr').textContent = 'Please reconnect: ' + e.message; $('#setup').classList.remove('hidden'); return; }
+
+  loadSdk();
+  $('#app').classList.remove('hidden'); $('#mini').classList.remove('hidden');
+  if(LS.get('compact') === '1') document.body.classList.add('compact');
+  requestAnimationFrame(tick);
+  showTab('home');
+  pollRemote(); setInterval(pollRemote, 4000);
+
+  // A tap is required before the headset browser lets the page play audio
+  $('#start').classList.remove('hidden');
+  $('#startBtn').addEventListener('click', () => {
+    $('#start').classList.add('hidden');
+    const go = () => { initPlayer(); try{ player && player.activateElement && player.activateElement(); }catch{} };
+    if(sdkReady) go(); else { wantInit = true; const iv = setInterval(() => { if(player){ try{ player.activateElement(); }catch{} clearInterval(iv); } }, 200); }
+    go();
+  }, {once:true});
+})();
+</script>
+</body>
+</html>
