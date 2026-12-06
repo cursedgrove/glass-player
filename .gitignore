@@ -1,5 +1,7 @@
-android/*
-!android/twa-manifest.json
+.gradle/
+build/
+app/build/
+local.properties
 *.keystore
 *.apk
-node_modules/
+.idea/

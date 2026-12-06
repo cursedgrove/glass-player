@@ -1,4 +1,4 @@
-name: Deploy site & build Quest APK
+name: Deploy engine page & build Quest APK
 
 on:
   push:
@@ -23,8 +23,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
@@ -32,7 +30,6 @@ jobs:
         uses: actions/deploy-pages@v4
 
   apk:
-    needs: pages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,65 +39,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install Meta Quest Bubblewrap
-        run: npm install -g @meta-quest/bubblewrap-cli
-
-      - name: Configure Bubblewrap (no prompts)
-        run: |
-          mkdir -p ~/.bubblewrap
-          # Bubblewrap looks for sdkmanager under <sdk>/tools/bin; point it at the runner's cmdline-tools
-          if [ ! -e "$ANDROID_HOME/tools/bin/sdkmanager" ]; then
-            sudo rm -rf "$ANDROID_HOME/tools"
-            sudo ln -sfn "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
-          fi
-          ls "$ANDROID_HOME/tools/bin"
-          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
-
-      - name: Wait for the site to be live
-        run: |
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" https://cursedgrove.github.io/glass-player/manifest.webmanifest)
-            [ "$code" = "200" ] && exit 0
-            echo "Site not live yet ($code), waiting..."; sleep 10
-          done
-          echo "Site never came up"; exit 1
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Signing key
-        working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > android.keystore
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           else
-            echo "::warning::No KEYSTORE_BASE64 secret, so using a temporary key. Updates won't install over this build."
-            keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 \
+            echo "::warning::No KEYSTORE_BASE64 secret, so this build uses a temporary key. Updates won't install over it."
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias android -keyalg RSA -keysize 2048 \
               -validity 10000 -storepass temppass123 -keypass temppass123 -dname "CN=Glass Player"
           fi
 
-      - name: Set version from build number
-        working-directory: android
-        run: |
-          jq --argjson n ${{ github.run_number }} '.appVersionCode=$n | .appVersionName=("1." + ($n|tostring)) | .appVersion=("1." + ($n|tostring))' \
-            twa-manifest.json > t.json && mv t.json twa-manifest.json
-
-      - name: Generate Android project
-        working-directory: android
-        run: bubblewrap update --skipVersionUpgrade < /dev/null
-
-      - name: Build signed APK
-        working-directory: android
+      - name: Build APK
         env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temppass123' }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temppass123' }}
+          KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temppass123' }}
         run: |
-          yes | bubblewrap build --skipPwaValidation
-          cp app-release-signed.apk ../GlassPlayer.apk
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk GlassPlayer.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -113,7 +73,8 @@ jobs:
           tag_name: latest
           name: Glass Player (latest build)
           body: |
-            Download **GlassPlayer.apk** and sideload it to your Quest (adb install or SideQuest).
+            Native Meta Quest app. Download **GlassPlayer.apk** and sideload it (adb install or SideQuest),
+            then open it from Library → Unknown Sources.
             Build #${{ github.run_number }} from ${{ github.sha }}
           files: GlassPlayer.apk
           make_latest: true

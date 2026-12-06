@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Glass Player engine</title></head>
+<body>
+<!-- Hidden playback engine for the Glass Player Quest app. It runs Spotify's Web Playback SDK. -->
+<script>
+let player = null, pending = [];
+window._giveToken = t => { const cbs = pending; pending = []; cbs.forEach(cb => cb(t)); };
+function post(name, ...args) { try { Android[name](...args.map(String)); } catch (e) {} }
+
+window.onSpotifyWebPlaybackSDKReady = () => {
+  player = new Spotify.Player({
+    name: 'Glass Player (Quest)',
+    volume: 0.6,
+    getOAuthToken: cb => { pending.push(cb); post('needToken'); }
+  });
+  player.addListener('ready', ({ device_id }) => post('onReady', device_id));
+  player.addListener('not_ready', () => post('onNotReady'));
+  player.addListener('player_state_changed', s => {
+    const t = s && s.track_window && s.track_window.current_track;
+    post('onState', JSON.stringify(s && t ? {
+      paused: s.paused, position: s.position, duration: s.duration,
+      shuffle: s.shuffle, repeat: s.repeat_mode,
+      track: { uri: t.uri, name: t.name, artists: t.artists.map(a => a.name).join(', '), images: (t.album && t.album.images) || [] }
+    } : null));
+  });
+  ['initialization_error', 'authentication_error', 'account_error', 'playback_error']
+    .forEach(ev => player.addListener(ev, ({ message }) => post('onError', ev, message)));
+  player.connect();
+};
+
+window.glass = {
+  toggle: () => player && player.togglePlay(),
+  next: () => player && player.nextTrack(),
+  prev: () => player && player.previousTrack(),
+  seek: ms => player && player.seek(ms),
+  volume: v => player && player.setVolume(v),
+  activate: () => { try { player && player.activateElement && player.activateElement(); } catch (e) {} }
+};
+</script>
+<script src="https://sdk.scdn.co/spotify-player.js"></script>
+</body>
+</html>
