@@ -1,0 +1,20 @@
+name: Probe SDK API
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew :app:dependencies --configuration releaseRuntimeClasspath -q > /dev/null && ./gradlew :app:compileReleaseKotlin -q || true
+      - name: Dump haptics / grab APIs
+        run: |
+          mkdir -p /tmp/p && cd /tmp/p
+          for aar in $(find ~/.gradle -name "meta-spatial-sdk*.aar"); do
+            n=$(basename $aar .aar); mkdir -p $n; unzip -q -o $aar classes.jar -d $n 2>/dev/null || continue
+            for c in $(unzip -Z1 $n/classes.jar | grep '\.class$' | grep -iE 'aptic|Grabbable|Controller\.class|Scene\.class|Panel.*Handle|IsdkFeature|IsdkGrab'); do
+              echo "=== $n :: $c"; javap -cp $n/classes.jar "${c%.class}" | grep -iE 'aptic|public|vibr' | head -40
+            done
+          done
