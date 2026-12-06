@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.ComposeView
 import com.meta.spatial.compose.ComposeFeature
 import com.meta.spatial.compose.ComposeViewPanelRegistration
 import com.meta.spatial.core.Entity
+import com.meta.spatial.isdk.IsdkPanelGrabHandle
 import com.meta.spatial.core.Pose
 import com.meta.spatial.core.Quaternion
 import com.meta.spatial.core.Query
@@ -52,6 +53,30 @@ class MainActivity : AppSystemActivity() {
     super.onCreate(savedInstanceState)
     Spotify.init(applicationContext)
     AppState.loggedIn = Spotify.isLoggedIn
+    Haptics.spatial = spatial
+    systemManager.registerSystem(LastHandSystem())
+    handleLoginIntent(intent)
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    handleLoginIntent(intent)
+  }
+
+  /** Finishes a login that happened in the Quest Browser (glassplayer://callback?code=...). */
+  private fun handleLoginIntent(intent: android.content.Intent?) {
+    val data = intent?.data ?: return
+    if (data.scheme != "glassplayer") return
+    Player.scope.launch {
+      try {
+        Spotify.handleRedirect(data.toString())
+        AppState.authUrl = null
+        AppState.loggedIn = true
+        AppState.showToast("Logged in to Spotify")
+      } catch (e: Exception) {
+        AppState.showToast(e.message ?: "Login failed")
+      }
+    }
   }
 
   override fun onSceneReady() {
@@ -67,9 +92,9 @@ class MainActivity : AppSystemActivity() {
     // See-through: show the real room behind the glass panels.
     scene.enablePassthrough(true)
 
-    nowPlaying = Entity.create(listOf(Panel(R.id.panel_now_playing), Transform(Pose(Vector3(0.24f, 1.35f, 1.1f))), Grabbable(type = GrabbableType.PIVOT_Y)))
-    browse = Entity.create(listOf(Panel(R.id.panel_browse), Transform(Pose(Vector3(-0.36f, 1.35f, 1.1f))), Grabbable(type = GrabbableType.PIVOT_Y)))
-    mini = Entity.create(listOf(Panel(R.id.panel_mini), Transform(Pose(Vector3(0f, 0.9f, 1.0f))), Grabbable(type = GrabbableType.PIVOT_Y)))
+    nowPlaying = Entity.create(listOf(Panel(R.id.panel_now_playing), Transform(Pose(Vector3(0.24f, 1.35f, 1.1f))), Grabbable(type = GrabbableType.PIVOT_Y), IsdkPanelGrabHandle()))
+    browse = Entity.create(listOf(Panel(R.id.panel_browse), Transform(Pose(Vector3(-0.36f, 1.35f, 1.1f))), Grabbable(type = GrabbableType.PIVOT_Y), IsdkPanelGrabHandle()))
+    mini = Entity.create(listOf(Panel(R.id.panel_mini), Transform(Pose(Vector3(0f, 0.9f, 1.0f))), Grabbable(type = GrabbableType.PIVOT_Y), IsdkPanelGrabHandle()))
 
     // Once the headset knows where your head is, bring the panels in front of you.
     Player.scope.launch {

@@ -117,18 +117,29 @@ fun GlassBar(fraction: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
       modifier
           .height(34.dp)
           .pointerInput(Unit) {
-            detectTapGestures { o -> change((o.x / size.width).coerceIn(0f, 1f)) }
+            detectTapGestures { o ->
+              io.github.cursedgrove.glass.Haptics.tap()
+              change((o.x / size.width).coerceIn(0f, 1f))
+            }
           }
           .pointerInput(Unit) {
             detectHorizontalDragGestures(
-                onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
+                onDragStart = { o ->
+                  drag = (o.x / size.width).coerceIn(0f, 1f)
+                  io.github.cursedgrove.glass.Haptics.tap()
+                },
                 onDragEnd = {
                   drag?.let { change(it) }
                   drag = null
+                  io.github.cursedgrove.glass.Haptics.tap()
                 },
                 onDragCancel = { drag = null },
             ) { c, _ ->
-              drag = (c.position.x / size.width).coerceIn(0f, 1f)
+              val before = drag ?: 0f
+              val now = (c.position.x / size.width).coerceIn(0f, 1f)
+              // Tick every 5% like a detent.
+              if ((before * 20).toInt() != (now * 20).toInt()) io.github.cursedgrove.glass.Haptics.tick()
+              drag = now
             }
           },
       contentAlignment = Alignment.CenterStart,
@@ -155,13 +166,23 @@ fun ExplicitBadge() {
   }
 }
 
+/** clickable() that also gives a little controller buzz. */
+fun Modifier.hapticClickable(onClick: () -> Unit): Modifier =
+    this.clickable {
+      io.github.cursedgrove.glass.Haptics.tap()
+      onClick()
+    }
+
 /** Round tappable button with a press highlight. */
 @Composable
 fun RoundButton(size: Dp, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
   Box(
       Modifier.size(size)
           .clip(CircleShape)
-          .clickable(interactionSource = remember { MutableInteractionSource() }, indication = androidx.compose.material3.ripple(color = Color.White), onClick = onClick),
+          .clickable(interactionSource = remember { MutableInteractionSource() }, indication = androidx.compose.material3.ripple(color = Color.White)) {
+            io.github.cursedgrove.glass.Haptics.tap()
+            onClick()
+          },
       contentAlignment = Alignment.Center,
       content = content,
   )

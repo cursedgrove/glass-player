@@ -41,6 +41,13 @@
         <category android:name="com.oculus.intent.category.VR" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- Login through the Quest Browser comes back here as glassplayer://callback?code=... -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="glassplayer" android:host="callback" />
+      </intent-filter>
     </activity>
   </application>
 </manifest>

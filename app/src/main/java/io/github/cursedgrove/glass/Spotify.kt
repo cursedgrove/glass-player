@@ -22,7 +22,10 @@ class ApiException(val status: Int, message: String) : IOException(message)
 /** Spotify login (PKCE) and Web API calls. */
 object Spotify {
   const val CLIENT_ID = "3a013746f2944120bd93cec5594a2834"
+  /** Redirect caught inside the app's own login view (never actually loads). */
   const val REDIRECT_URI = "https://cursedgrove.github.io/glass-player/callback"
+  /** Redirect used when logging in through the Quest Browser; that page hands the code back to the app. */
+  const val BROWSER_REDIRECT_URI = "https://cursedgrove.github.io/glass-player/callback.html"
   private const val SCOPES =
       "streaming user-read-email user-read-private user-read-playback-state " +
           "user-modify-playback-state user-read-currently-playing user-library-read " +
@@ -43,17 +46,17 @@ object Spotify {
 
   private fun randomBytes(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
 
-  fun buildAuthUrl(): String {
+  fun buildAuthUrl(redirect: String = REDIRECT_URI): String {
     val verifier = b64url(randomBytes(64))
     val state = b64url(randomBytes(16))
-    prefs.edit().putString("verifier", verifier).putString("state", state).apply()
+    prefs.edit().putString("verifier", verifier).putString("state", state).putString("redirect", redirect).apply()
     val challenge =
         b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
     return Uri.parse("https://accounts.spotify.com/authorize")
         .buildUpon()
         .appendQueryParameter("client_id", CLIENT_ID)
         .appendQueryParameter("response_type", "code")
-        .appendQueryParameter("redirect_uri", REDIRECT_URI)
+        .appendQueryParameter("redirect_uri", redirect)
         .appendQueryParameter("code_challenge_method", "S256")
         .appendQueryParameter("code_challenge", challenge)
         .appendQueryParameter("scope", SCOPES)
@@ -75,7 +78,7 @@ object Spotify {
         mapOf(
             "grant_type" to "authorization_code",
             "code" to code,
-            "redirect_uri" to REDIRECT_URI,
+            "redirect_uri" to (prefs.getString("redirect", REDIRECT_URI) ?: REDIRECT_URI),
             "client_id" to CLIENT_ID,
             "code_verifier" to (prefs.getString("verifier", "") ?: ""),
         ))

@@ -6,7 +6,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,6 +114,26 @@ fun LoginView() {
         error = null
         AppState.authUrl = Spotify.buildAuthUrl()
       }
+      Spacer(Modifier.height(14.dp))
+      val ctx = androidx.compose.ui.platform.LocalContext.current
+      Text(
+          "Log in with the Quest Browser instead",
+          color = TextMuted,
+          fontSize = 16.sp,
+          modifier =
+              Modifier.clip(RoundedCornerShape(12.dp))
+                  .hapticClickable {
+                    error = null
+                    val url = Spotify.buildAuthUrl(Spotify.BROWSER_REDIRECT_URI)
+                    runCatching {
+                          ctx.startActivity(
+                              android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                  .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        .onFailure { error = "Couldn't open the browser: ${it.message}" }
+                  }
+                  .padding(10.dp),
+      )
       error?.let {
         Spacer(Modifier.height(14.dp))
         Text(it, color = Color(0xFFFF8A80), fontSize = 16.sp)
@@ -131,8 +150,17 @@ fun LoginView() {
           factory = { ctx ->
             CookieManager.getInstance().setAcceptCookie(true)
             WebView(ctx).apply {
+              setBackgroundColor(android.graphics.Color.WHITE)
               settings.javaScriptEnabled = true
               settings.domStorageEnabled = true
+              settings.loadWithOverviewMode = true
+              settings.useWideViewPort = true
+              settings.javaScriptCanOpenWindowsAutomatically = true
+              // Spotify's login page shows nothing for embedded WebViews, so present as desktop Chrome.
+              settings.userAgentString =
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+              CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+              webChromeClient = android.webkit.WebChromeClient()
               webViewClient =
                   object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -166,7 +194,7 @@ fun PillButton(text: String, onClick: () -> Unit) {
   Box(
       Modifier.clip(RoundedCornerShape(50))
           .background(Color.White.copy(alpha = 0.92f))
-          .clickable(onClick = onClick)
+          .hapticClickable(onClick)
           .padding(horizontal = 30.dp, vertical = 14.dp),
       contentAlignment = Alignment.Center,
   ) {
@@ -366,7 +394,7 @@ fun LibraryView(onLogout: () -> Unit) {
 
     if (backStack.isNotEmpty()) {
       Row(
-          Modifier.padding(start = 12.dp).clip(RoundedCornerShape(14.dp)).clickable { back() }.padding(8.dp),
+          Modifier.padding(start = 12.dp).clip(RoundedCornerShape(14.dp)).hapticClickable { back() }.padding(8.dp),
           verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(Ico.Back, 18.dp, TextMuted)
@@ -401,7 +429,7 @@ fun LibraryView(onLogout: () -> Unit) {
               }
           is Item.LikedRow ->
               Row(
-                  Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open("liked") }.padding(10.dp),
+                  Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).hapticClickable { open("liked") }.padding(10.dp),
                   verticalAlignment = Alignment.CenterVertically,
               ) {
                 Box(
@@ -447,7 +475,7 @@ fun TabChip(label: String, ico: Ico, active: Boolean, onClick: () -> Unit) {
   Row(
       Modifier.clip(RoundedCornerShape(50))
           .background(if (active) Color.White.copy(alpha = 0.18f) else Color.Transparent)
-          .clickable(onClick = onClick)
+          .hapticClickable(onClick)
           .padding(horizontal = 18.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -460,7 +488,7 @@ fun TabChip(label: String, ico: Ico, active: Boolean, onClick: () -> Unit) {
 @Composable
 fun SongRow(t: Track, playing: Boolean, onClick: () -> Unit) {
   Row(
-      Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(10.dp),
+      Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).hapticClickable(onClick).padding(10.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(Modifier.size(58.dp).clip(RoundedCornerShape(10.dp))) {
@@ -492,7 +520,7 @@ fun SongRow(t: Track, playing: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun TileView(t: Tile, modifier: Modifier, onClick: () -> Unit) {
-  Column(modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(8.dp)) {
+  Column(modifier.clip(RoundedCornerShape(18.dp)).hapticClickable(onClick).padding(8.dp)) {
     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))) {
       if (t.art != null) AsyncImage(t.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
       else Placeholder(Modifier.fillMaxSize())

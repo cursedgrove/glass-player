@@ -3,7 +3,6 @@ package io.github.cursedgrove.glass.ui
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +84,7 @@ fun NowPlayingPanel(onCompact: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         Row(
             Modifier.clip(RoundedCornerShape(10.dp))
-                .clickable {
+                .hapticClickable {
                   scope.launch {
                     devices = runCatching { Player.devices() }.getOrDefault(emptyList())
                     showDevices = !showDevices
@@ -192,7 +191,7 @@ fun DeviceList(
       }
       devices.forEach { (id, name, active) ->
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onPick(id) }.padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).hapticClickable { onPick(id) }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
           Icon(Ico.Device, 22.dp, if (active) Accent else TextMuted)
@@ -204,7 +203,7 @@ fun DeviceList(
           "Close",
           color = TextMuted,
           fontSize = 15.sp,
-          modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(10.dp)).clickable { onPick(null) }.padding(10.dp),
+          modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(10.dp)).hapticClickable { onPick(null) }.padding(10.dp),
       )
     }
   }
